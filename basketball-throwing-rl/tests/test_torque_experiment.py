@@ -38,23 +38,28 @@ def test_presets_only_change_efficiency_weights():
     efficient = asdict(config_for_preset('efficient'))
     assert baseline.pop('time_weight') == 0
     assert baseline.pop('effort_weight') == 0
-    assert time.pop('time_weight') > 0
+    assert time.pop('time_weight') == 0
     assert time.pop('effort_weight') == 0
-    assert efficient.pop('time_weight') > 0
+    assert efficient.pop('time_weight') == 0
     assert efficient.pop('effort_weight') > 0
     assert baseline == time == efficient
 
 
-def test_real_ppo_train_save_reload_and_paired_evaluate(tmp_path):
+@pytest.mark.parametrize('mode', ['torque', 'position', 'dmp'])
+def test_real_ppo_train_save_reload_and_paired_evaluate(tmp_path, mode):
     script = Path(__file__).resolve().parents[1] / 'scripts' / 'torque_experiment.py'
     run = tmp_path / 'run'
-    subprocess.run([sys.executable, str(script), 'train', '--out', str(run),
+    subprocess.run([sys.executable, str(script), 'train', '--out', str(run), '--control-mode', mode,
                     '--timesteps', '64', '--n-steps', '32', '--batch-size', '16',
                     '--seed', '3', '--effort-weight', '.5', '--work-weight', '.02'], check=True, capture_output=True, text=True)
     assert (run / 'final_model.zip').exists()
     assert (run / 'vecnormalize.pkl').exists()
     config = json.loads((run / 'config.json').read_text())
+    assert config['environment']['control_mode'] == mode
     assert config['environment']['torque_limits'] == [8., 5.]
+    assert config['environment']['distance_mode'] == 'minimum'
+    assert config['environment']['distance_weight'] == 5.
+    assert config['environment']['time_weight'] == 0.
     assert config['environment']['effort_weight'] == .5
     assert config['environment']['work_weight'] == .02
     assert config['initialization']['mode'] == 'from_scratch'

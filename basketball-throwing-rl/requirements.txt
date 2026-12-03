@@ -5,3 +5,4 @@ numpy>=1.26
 imageio>=2.34
 pillow>=10
 tensorboard>=2.16
+matplotlib>=3.6
